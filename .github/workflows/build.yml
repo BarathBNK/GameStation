@@ -1,33 +1,70 @@
+
 name: Build APK
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build:
+    name: Build GameStation APK
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout Repository
+        uses: actions/checkout@v4
 
-      - name: Unzip project
-        run: unzip -o GameStation_checked.zip -d .
+      - name: Verify Project ZIP
+        run: |
+          if [ ! -f "GameStation_checked_repaired.zip" ]; then
+            echo "ERROR: Repaired project ZIP not found!"
+            exit 1
+          fi
 
-      - uses: actions/setup-java@v4
+      - name: Extract Repaired Project
+        run: |
+          unzip -o GameStation_checked_repaired.zip -d .
+          echo "Project extracted successfully."
+
+      - name: Verify Android Project
+        run: |
+          test -f settings.gradle.kts
+          test -f app/build.gradle.kts
+          test -f app/src/main/AndroidManifest.xml
+          echo "Android project files verified."
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - uses: gradle/actions/setup-gradle@v4
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
       - name: Build Debug APK
         run: gradle :app:assembleDebug --stacktrace
 
-      - uses: actions/upload-artifact@v4
+      - name: Verify APK
+        run: |
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          if [ ! -f "$APK" ]; then
+            echo "ERROR: APK was not generated!"
+            exit 1
+          fi
+          ls -lh "$APK"
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
         with:
           name: GameStation-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
